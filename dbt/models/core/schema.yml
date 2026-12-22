@@ -1,0 +1,67 @@
+version: 2
+models:
+  - name: fct_market_hourly
+    description: One row per country and hour with price, demand, supply by group and net imports.
+    data_tests:
+      - unique_combination: {arguments: {columns: [country_code, hour_utc]}}
+    columns:
+      - name: country_code
+        data_tests: [not_null, {relationships: {arguments: {to: ref('dim_country'), field: country_code}}}]
+      - name: price_eur_mwh
+        data_tests: [{between: {arguments: {low: -1000, high: 5000}}}]
+      - name: load_mw
+        data_tests: [{between: {arguments: {low: 100, high: 150000}}}]
+      - name: date_local
+        data_tests: [{relationships: {arguments: {to: ref('dim_date'), field: date_day}}}]
+  - name: int_load_checked
+    description: Demand with a flag on readings that cannot be real.
+  - name: fct_generation_hourly
+    description: Production per country, hour and source.
+    data_tests:
+      - unique_combination: {arguments: {columns: [country_code, hour_utc, series_id]}}
+    columns:
+      - name: series_id
+        data_tests: [{relationships: {arguments: {to: ref('dim_energy_source'), field: series_id}}}]
+  - name: fct_flows_hourly
+    description: Physical imports per border and hour. Negative means export.
+    data_tests:
+      - unique_combination: {arguments: {columns: [country_code, hour_utc, neighbour]}}
+  - name: dim_country
+    columns: [{name: country_code, data_tests: [unique, not_null]}]
+  - name: dim_date
+    columns: [{name: date_day, data_tests: [unique, not_null]}]
+  - name: dim_energy_source
+    columns: [{name: series_id, data_tests: [unique, not_null]}]
+
+unit_tests:
+  - name: market_hour_combines_sources
+    description: Wind on and offshore add up, storage is not renewable, residual load and share are right.
+    model: fct_market_hourly
+    overrides: {macros: {is_incremental: false}}
+    given:
+      - input: ref('stg_prices')
+        rows: [{country_code: de, hour_utc: "2024-06-01 10:00+00", price_eur_mwh: -5}]
+      - input: ref('int_load_checked')
+        rows: [{country_code: de, hour_utc: "2024-06-01 10:00+00", reported_load_mw: 100, is_suspect: false}]
+      - input: ref('fct_generation_hourly')
+        rows:
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", series_id: wind_onshore, generation_mw: 20}
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", series_id: wind_offshore, generation_mw: 10}
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", series_id: solar, generation_mw: 50}
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", series_id: battery, generation_mw: 5}
+      - input: ref('fct_flows_hourly')
+        rows:
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", neighbour: france, import_mw: 30}
+          - {country_code: de, hour_utc: "2024-06-01 10:00+00", neighbour: austria, import_mw: -45}
+      - input: ref('dim_country')
+        rows: [{country_code: de, timezone: Europe/Berlin}]
+      - input: ref('dim_energy_source')
+        rows:
+          - {series_id: wind_onshore, source_group: wind}
+          - {series_id: wind_offshore, source_group: wind}
+          - {series_id: solar, source_group: solar}
+          - {series_id: battery, source_group: storage}
+    expect:
+      rows:
+        - {country_code: de, wind_mw: 30, solar_mw: 50, storage_mw: 5, generation_mw: 85, net_import_mw: -15,
+           residual_load_mw: 20, wind_solar_share: 0.8, is_negative_price: true, date_local: 2024-06-01}

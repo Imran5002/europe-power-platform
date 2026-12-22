@@ -1,0 +1,11 @@
+country_code,country_name,bidding_zone,timezone
+de,Germany,DE-LU,Europe/Berlin
+fr,France,FR,Europe/Paris
+nl,Netherlands,NL,Europe/Amsterdam
+be,Belgium,BE,Europe/Brussels
+at,Austria,AT,Europe/Vienna
+ch,Switzerland,CH,Europe/Zurich
+pl,Poland,PL,Europe/Warsaw
+cz,Czech Republic,CZ,Europe/Prague
+hu,Hungary,HU,Europe/Budapest
+si,Slovenia,SI,Europe/Ljubljana

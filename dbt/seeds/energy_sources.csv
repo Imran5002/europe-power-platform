@@ -1,0 +1,21 @@
+series_id,source_name,source_group,is_renewable
+wind_onshore,Wind onshore,wind,true
+wind_offshore,Wind offshore,wind,true
+solar,Solar,solar,true
+hydro_run_of_river,Hydro run-of-river,hydro,true
+hydro_water_reservoir,Hydro reservoir,hydro,true
+biomass,Biomass,other_renewable,true
+geothermal,Geothermal,other_renewable,true
+other_renewables,Other renewables,other_renewable,true
+nuclear,Nuclear,nuclear,false
+fossil_brown_coal_lignite,Lignite,fossil,false
+fossil_hard_coal,Hard coal,fossil,false
+fossil_gas,Gas,fossil,false
+fossil_oil,Oil,fossil,false
+fossil_coal_derived_gas,Coal-derived gas,fossil,false
+fossil_oil_shale,Oil shale,fossil,false
+fossil_peat,Peat,fossil,false
+hydro_pumped_storage,Pumped storage output,storage,false
+battery,Battery output,storage,false
+waste,Waste,other,false
+others,Other,other,false

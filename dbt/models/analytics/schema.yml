@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: daily_market
+    description: Daily price, spread, demand and wind and solar output per country.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, date_local]}}}]
+    columns: [{name: price_hours, data_tests: [{between: {arguments: {low: 0, high: 25}}}]}]
+  - name: monthly_capture_price
+    description: What wind and solar earned per MWh, against the average price.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, month_start]}}}]
+  - name: price_by_wind_solar_share
+    description: Average price by share of demand covered by wind and solar.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, year, share_band_pct]}}}]
+  - name: negative_price_hours
+    description: Negative price hours by month and local hour of day.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, year, month, hour_of_day]}}}]
+  - name: price_sensitivity
+    description: Price change that goes with 10 more points of wind and solar share, like for like.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, year]}}}]
+  - name: yearly_capture_rate
+    description: Yearly average price, negative hours and wind and solar capture rates.
+    data_tests: [{unique_combination: {arguments: {columns: [country_code, year]}}}]

@@ -1,0 +1,7 @@
+version: 2
+seeds:
+  - name: countries
+    columns: [{name: country_code, data_tests: [unique, not_null]}]
+  - name: energy_sources
+    description: Maps API series to source groups. Series missing here fail the no_unmapped_series test.
+    columns: [{name: series_id, data_tests: [unique, not_null]}]

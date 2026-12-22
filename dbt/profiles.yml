@@ -1,0 +1,12 @@
+power:
+  target: warehouse
+  outputs:
+    warehouse:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      user: "{{ env_var('PGUSER', 'power') }}"
+      password: "{{ env_var('PGPASSWORD', 'power') }}"
+      dbname: "{{ env_var('PGDATABASE', 'power') }}"
+      schema: public
+      threads: 4

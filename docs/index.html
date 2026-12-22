@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>European Power Prices</title>
+<script src="chart.js"></script>
+<script src="data.js"></script>
+<style>
+:root{--ink:#191919;--muted:#666;--line:#e6e6e6;--bg:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1080px;margin:auto;padding:32px 20px}
+header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{font-size:28px;line-height:1.2;margin:0 0 4px} h2{font-size:17px;margin:0 0 2px}
+p{margin:0;color:var(--muted);max-width:65ch}
+label{font-size:14px;color:var(--muted)} select{font:inherit;color:var(--ink);padding:6px 10px;margin-left:8px;border:1px solid #999;border-radius:6px;background:#fff}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:24px 0;border-bottom:1px solid var(--line)}
+#stats b{display:block;font-size:28px;line-height:1.2} #stats span{font-size:14px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:40px 32px;padding:28px 0}
+.grid section{min-width:0} .grid p{font-size:14px;min-height:42px;margin-bottom:8px} .box{height:270px;position:relative}
+footer{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px} a{color:#1c5fb0}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><main>
+<header><div><h1>European power prices</h1><p id="range"></p></div>
+<label>Country<select id="country"></select></label></header>
+<div id="stats"></div>
+<div class="grid">
+<section><h2>Monthly price</h2><p>Average day-ahead price, and what solar and wind earned per MWh (EUR).</p><div class="box"><canvas id="months"></canvas></div></section>
+<section><h2>Price by share of wind and solar</h2><p>Average price (EUR per MWh) in hours when wind and solar covered this share of demand.</p><div class="box"><canvas id="bands"></canvas></div></section>
+<section><h2>Negative price hours</h2><p>Number of hours per year with a price below zero.</p><div class="box"><canvas id="neg"></canvas></div></section>
+<section><h2>When prices go negative</h2><p>Hours with a price below zero, by local time of day, all years.</p><div class="box"><canvas id="clock"></canvas></div></section>
+</div>
+<footer>Data: <a href="https://www.energy-charts.info">energy-charts.info</a> (CC BY 4.0) and Bundesnetzagentur | SMARD.de (prices, CC BY 4.0), aggregated by this project.</footer>
+</main>
+<script>
+const D=window.POWER, BLUE='#257de0', ORANGE='#f47230', GREEN='#00b894', charts={};
+const pick=document.getElementById('country'), names=[...new Set(D.years.map(r=>r.country))];
+pick.innerHTML=names.map(n=>`<option${n==='Germany'?' selected':''}>${n}</option>`).join('');
+const last=D.years.map(r=>r.last_day).sort().pop().slice(0,10), latest=Math.max(...D.years.map(r=>r.year));
+document.getElementById('range').textContent=`Ten countries, hourly, from January 2023 to ${last}.`;
+Chart.defaults.color='#666'; Chart.defaults.font.family='system-ui,sans-serif'; Chart.defaults.animation=false;
+function draw(id,type,labels,sets,x=''){
+  charts[id]?.destroy();
+  charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets:sets},options:{maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},plugins:{legend:{display:sets.length>1,labels:{boxWidth:12}},
+    tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${Math.round(c.parsed.y).toLocaleString('en')}`}}},
+    scales:{x:{grid:{display:false},title:{display:!!x,text:x},ticks:{maxTicksLimit:12}},y:{grid:{color:'#eee'},border:{display:false}}}}});
+}
+const line=(label,data,c)=>({label,data,borderColor:c,backgroundColor:c,borderWidth:2,pointRadius:0,pointHoverRadius:5});
+const bar=(label,data)=>({label,data,backgroundColor:BLUE,borderRadius:3});
+function show(){
+  const of=k=>D[k].filter(r=>r.country===pick.value), y=of('years'), now=y.find(r=>r.year===latest), was=y[0];
+  const s=of('sensitivity').find(r=>r.year===latest);
+  document.getElementById('stats').innerHTML=[
+    [`€${now.avg_price.toFixed(0)}`,`average price per MWh in ${latest}`],
+    [now.negative_hours.toLocaleString('en'),`negative price hours in ${latest} so far`],
+    [`${(100*now.solar_capture_rate).toFixed(0)}%`,`of the average price earned by solar (${(100*was.solar_capture_rate).toFixed(0)}% in ${was.year})`],
+    [`${s.eur_per_10_points<0?'−':'+'}€${Math.abs(s.eur_per_10_points).toFixed(0)}`,`price change with 10 more points of wind and solar`]
+  ].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+  const m=of('months');
+  draw('months','line',m.map(r=>r.month_start.slice(0,7)),[line('Average',m.map(r=>r.avg_price),BLUE),line('Solar earned',m.map(r=>r.solar_capture_price),ORANGE),line('Wind earned',m.map(r=>r.wind_capture_price),GREEN)]);
+  const g={}; of('bands').forEach(r=>{const b=g[r.share_band_pct]??={p:0,h:0};b.p+=r.avg_price*r.hours;b.h+=r.hours});
+  const k=Object.keys(g).map(Number).sort((a,b)=>a-b).filter(b=>g[b].h>=20);
+  draw('bands','bar',k.map(b=>b>=100?'100%+':`${b}-${b+10}%`),[bar('Average price',k.map(b=>g[b].p/g[b].h))],'Share of demand covered');
+  draw('neg','bar',y.map(r=>r.year),[bar('Negative hours',y.map(r=>r.negative_hours))]);
+  const h=Array(24).fill(0); of('clock').forEach(r=>h[r.hour_of_day]+=r.negative_hours);
+  draw('clock','bar',h.map((_,i)=>String(i).padStart(2,'0')+':00'),[bar('Negative hours',h)]);
+}
+pick.onchange=show; show();
+</script></body></html>
